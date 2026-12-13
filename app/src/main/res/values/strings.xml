@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Loopverb</string>
+    <string name="widget_description">Now playing, with back, play and forward</string>
+</resources>

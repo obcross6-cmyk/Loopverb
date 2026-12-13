@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Loopverb" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/lv_background</item>
+        <item name="android:colorBackground">@color/lv_background</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <!-- Already dark: stop Android / Samsung "dark mode for apps" from re-darkening or inverting it. -->
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
+</resources>
