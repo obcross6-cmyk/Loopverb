@@ -132,6 +132,7 @@ fun NowPlayingScreen(
                         DropdownMenuItem(text = { Text("Up next") }, onClick = { menu = false; showQueue = true })
                         DropdownMenuItem(text = { Text("Sleep timer") }, onClick = { menu = false; showSleep = true })
                         DropdownMenuItem(text = { Text("Share with effects") }, onClick = { menu = false; song?.let { vm.shareSong(it) } })
+                        DropdownMenuItem(text = { Text("Make video") }, onClick = { menu = false; song?.let { vm.openVideo(it) } })
                         if (showLyrics && song != null) {
                             // Lyrics options live here too, so lyrics mode has one ⋮ (not two side by side).
                             if (!song.lyricsSynced.isNullOrBlank()) {

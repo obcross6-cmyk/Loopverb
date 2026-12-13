@@ -18,8 +18,8 @@ android {
         applicationId = "com.loopverb.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 13
-        versionName = "1.0"
+        versionCode = 14
+        versionName = "1.1"
         // Side-by-side test copy (fresh first run without touching the real app's data): -PtestCopy
         if (project.hasProperty("testCopy")) { applicationIdSuffix = ".firsttest"; manifestPlaceholders["appLabel"] = "Loopverb test" } else manifestPlaceholders["appLabel"] = "@string/app_name"
         ndk { abiFilters += "arm64-v8a" } // S24 Ultra only; keeps the bundled Python small

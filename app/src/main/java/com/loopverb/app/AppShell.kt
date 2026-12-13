@@ -159,6 +159,7 @@ fun LoopverbApp(vm: MainViewModel) {
     if (showEffects && current != null) EffectsSheet(current, vm, onDismiss = { showEffects = false })
     if (showCuts && current != null) CutsDialog(current, vm, onDismiss = { showCuts = false })
     vm.pendingShare?.let { ShareDialog(vm, it, vm.pendingShareExisting) }
+    vm.videoSong?.let { MakeVideoSheet(vm, it, onDismiss = { vm.videoSong = null }) }
     // Look up the live row so the dialog shows a new cover as soon as it's saved.
     editing?.let { e -> songs.find { it.id == e.id } }?.let { song -> EditSongDialog(song, vm, onDismiss = { editing = null }) }
 }
@@ -257,6 +258,7 @@ private fun StatusStrip(vm: MainViewModel) {
                 modifier = Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState()))
             if (vm.busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 6.dp))
             if (vm.importing) androidx.compose.material3.TextButton(onClick = vm::cancelImport, modifier = Modifier.align(Alignment.End)) { Text("Cancel") }
+            else if (vm.videoProgress != null) androidx.compose.material3.TextButton(onClick = vm::cancelVideo, modifier = Modifier.align(Alignment.End)) { Text("Cancel") }
         }
     }
 }
@@ -302,6 +304,7 @@ internal fun SongMenu(vm: MainViewModel, song: Song, onEdit: () -> Unit) {
             DropdownMenuItem(text = { Text("Play next") }, onClick = { open = false; vm.playNext(song) })
             DropdownMenuItem(text = { Text("Add to queue") }, onClick = { open = false; vm.addToQueue(song) })
             DropdownMenuItem(text = { Text("Share with effects") }, onClick = { open = false; vm.shareSong(song) })
+            DropdownMenuItem(text = { Text("Make video") }, onClick = { open = false; vm.openVideo(song) })
             DropdownMenuItem(text = { Text("Edit") }, onClick = { open = false; onEdit() })
         }
     }

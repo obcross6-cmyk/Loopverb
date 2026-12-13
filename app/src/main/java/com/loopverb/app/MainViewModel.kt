@@ -495,6 +495,54 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { downloadAndAdd(s.source, s) }
     }
 
+    // --- Make video ---
+    /** The song whose Make video sheet is open. */
+    var videoSong by mutableStateOf<Song?>(null)
+    /** 0..1 while a video renders, else null. */
+    var videoProgress by mutableStateOf<Float?>(null); private set
+    /** The last finished video, for its Share button. */
+    var lastVideo by mutableStateOf<Uri?>(null); private set
+    @Volatile private var videoCancel = false
+
+    fun openVideo(song: Song) { if (videoProgress == null) lastVideo = null; videoSong = song }
+
+    fun makeVideo(song: Song, style: VideoStyle) {
+        if (busy) return
+        busy = true; videoCancel = false; videoProgress = 0f; lastVideo = null
+        status = "Making video…"
+        viewModelScope.launch {
+            try {
+                val fresh = dao.byId(song.id) ?: song
+                // Same loudness you hear when "even out volume" is on, like MP3 downloads with effects.
+                val norm = if (normalize) normGainDb(fresh.loudnessLufs) else 0f
+                val where = withContext(Dispatchers.IO) {
+                    VideoMaker.make(getApplication(), fresh, style, norm, { p ->
+                        videoProgress = p; if (!videoCancel) status = "Making video ${(p * 100).toInt()}%"
+                    }, { videoCancel })
+                }
+                lastVideo = Exporter.lastSavedUri
+                status = "Video saved to $where"
+            } catch (e: VideoMaker.Cancelled) {
+                status = "Video cancelled."
+            } catch (e: Exception) {
+                android.util.Log.w("VideoMaker", "make video failed", e)
+                status = "Couldn't make the video: ${e.message?.take(300)}"
+            } finally {
+                busy = false; videoProgress = null
+            }
+        }
+    }
+
+    fun cancelVideo() { videoCancel = true; status = "Cancelling…" }
+
+    fun shareVideo() {
+        val uri = lastVideo ?: return
+        val app = getApplication<Application>()
+        val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("video/mp4")
+            .putExtra(android.content.Intent.EXTRA_STREAM, uri).addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        app.startActivity(android.content.Intent.createChooser(send, "Share video").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
     /** Opens the share sheet with a link to [song] and all its settings. */
     fun shareSong(song: Song) = viewModelScope.launch {
         val fresh = dao.byId(song.id) ?: song

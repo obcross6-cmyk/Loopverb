@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.1 (2026-12-13)
+- **Make video** (song menu or player ⋮): a 9:16 MP4 of the song with your effects, cuts and speed, with a cover glass card, synced lyrics (left out when the song has none), a time bar, and an orb that bounces on the beat. Styles: Aggressive, Smooth, Clean, Mystic. Saved to Movies/Loopverb, with a Share button. Rendering carries on if you close the sheet, with progress and Cancel at the bottom.
+
 ## 1.0 (2026-12-13): first public release
 - Fixes before release: no crash on the first import; failed imports show the site's exact reason in full; stuck imports can be cancelled; the downloader really updates itself (YouTube 403 Forbidden).
 - Import audio from YouTube, TikTok and Instagram links (paste, or Share → Loopverb). Instagram captions become the song title. Everything plays in the background and offline.

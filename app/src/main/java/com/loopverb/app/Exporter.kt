@@ -13,6 +13,9 @@ import kotlin.math.pow
 
 /** Saves songs as MP3 into Downloads/Loopverb, as-is or with their effects baked in. Call off the main thread. */
 object Exporter {
+    /** Where the last [save] put its file (Android 10+), for sharing it. */
+    @Volatile var lastSavedUri: android.net.Uri? = null
+
     private var ready = false
 
     /** Unpacks ffmpeg's libraries (also needed by yt-dlp once the ffmpeg module is in the app). */
@@ -51,7 +54,7 @@ object Exporter {
     }
 
     /** (exit code was 0, combined output). */
-    private fun run(context: Context, args: List<String>): Pair<Boolean, String> {
+    internal fun run(context: Context, args: List<String>): Pair<Boolean, String> {
         val bin = File(context.applicationInfo.nativeLibraryDir, "libffmpeg.so")
         val packages = File(context.noBackupFilesDir, "youtubedl-android/packages")
         val process = ProcessBuilder(listOf(bin.absolutePath) + args).redirectErrorStream(true).apply {
@@ -73,21 +76,24 @@ object Exporter {
         add(out.absolutePath)
     }
 
-    private fun save(context: Context, file: File, name: String): String {
+    /** Copies [file] to Downloads/Loopverb (or Movies/Loopverb for videos). Returns where it went. */
+    internal fun save(context: Context, file: File, name: String, video: Boolean = false): String {
+        val folder = if (video) Environment.DIRECTORY_MOVIES else Environment.DIRECTORY_DOWNLOADS
         if (Build.VERSION.SDK_INT < 29) {
-            // shortcut: Android 8–9 would need a storage permission for the public folder; save in the app's own Downloads instead.
-            val dest = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), name)
+            // shortcut: Android 8–9 would need a storage permission for the public folder; save in the app's own folder instead.
+            val dest = File(context.getExternalFilesDir(folder), name)
             file.copyTo(dest, overwrite = true)
             return dest.absolutePath
         }
         val resolver = context.contentResolver
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, name)
-            put(MediaStore.MediaColumns.MIME_TYPE, "audio/mpeg")
-            put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/Loopverb")
+            put(MediaStore.MediaColumns.MIME_TYPE, if (video) "video/mp4" else "audio/mpeg")
+            put(MediaStore.MediaColumns.RELATIVE_PATH, "$folder/Loopverb")
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
-        val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: throw IOException("Couldn't create the file in Downloads")
+        val collection = if (video) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Downloads.EXTERNAL_CONTENT_URI
+        val uri = resolver.insert(collection, values) ?: throw IOException("Couldn't create the file in $folder")
         try {
             resolver.openOutputStream(uri)?.use { out -> file.inputStream().use { it.copyTo(out) } } ?: throw IOException("Couldn't write to Downloads")
             resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
@@ -95,7 +101,8 @@ object Exporter {
             resolver.delete(uri, null, null)
             throw e
         }
-        return "Downloads/Loopverb/$name"
+        lastSavedUri = uri
+        return "$folder/Loopverb/$name"
     }
 }
 
