@@ -22,6 +22,9 @@ object Exporter {
     @Synchronized
     fun ensureFfmpeg(context: Context) {
         if (ready) return
+        // ffmpeg links against libc++_shared.so from the python package, which only YoutubeDL.init unpacks
+        // (a fresh install that hasn't imported anything yet failed with "libc++_shared.so not found").
+        com.yausername.youtubedl_android.YoutubeDL.getInstance().init(context)
         FFmpeg.getInstance().init(context)
         ready = true
     }

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.1.1 (2026-12-13)
+- Fix: Make video and MP3 download failed with "libc++_shared.so not found" on a fresh install until you had imported a song.
+
 ## 1.1 (2026-12-13)
 - **Make video** (song menu or player ⋮): a 9:16 MP4 of the song with your effects, cuts and speed, with a cover glass card, synced lyrics (left out when the song has none), a time bar, and an orb that bounces on the beat. Styles: Aggressive, Smooth, Clean, Mystic. Saved to Movies/Loopverb, with a Share button. Rendering carries on if you close the sheet, with progress and Cancel at the bottom.
 
