@@ -33,8 +33,8 @@ const val VIDEO_H = 1920
 const val VIDEO_FPS = 30
 
 /**
- * Draws Make video frames: blurred cover background, the orb that bounces on the beat, glass cards with the song,
- * lyrics (only when there are timed ones) and the time bar. Frames must be drawn in order: the orb has momentum.
+ * Draws Make video frames: blurred cover background with particles and ribbons that move with the music, the cover
+ * in the middle, glass cards with the song, lyrics (only when there are timed ones) and the time bar.
  * Used for the finished video and, scaled down, for the live preview.
  */
 class VideoRenderer(
@@ -55,9 +55,9 @@ class VideoRenderer(
     private val particles = List(style.particles) { floatArrayOf(rnd.nextFloat(), rnd.nextFloat(), 0.4f + rnd.nextFloat(), rnd.nextFloat()) }
     private val boxes = List(if (style.boxes) 7 else 0) { floatArrayOf(rnd.nextFloat(), rnd.nextFloat(), 60f + rnd.nextFloat() * 110f, rnd.nextFloat()) }
 
-    // Orb physics: offset from its home point and velocity, in px and px/s.
-    private var ox = 0f; private var oy = 0f; private var vx = 0f; private var vy = 0f
-    private var lastKick = 0f; private var lastFrame = -1
+    private val coverPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG).apply {
+        if (this@VideoRenderer.style.mono) colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
+    }
 
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
@@ -65,99 +65,36 @@ class VideoRenderer(
     private val path = Path()
     private val rect = RectF()
 
-    private val orbHomeY = if (hasLyrics) 840f else 960f
-    private val orbRadius = (if (hasLyrics) 230f else 290f) * style.orbScale
+    /** The cover sits still in the middle, a little higher when the lyrics panel is below it. */
+    private val coverSize = if (hasLyrics) 600f else 700f
+    private val coverCy = if (hasLyrics) 800f else 960f
 
     /** Draws frame [frame] (at [VIDEO_FPS]) onto [c], which must be [VIDEO_W]×[VIDEO_H] (scale it first for previews). */
     fun draw(c: Canvas, frame: Int, level: Float, bass: Float, kick: Float) {
         val t = frame.toFloat() / VIDEO_FPS
-        step(frame, kick)
+        // Still background: moving the whole picture every frame doubled the file size and the render time.
         c.drawBitmap(bg, 0f, 0f, null)
-        c.save()
-        if (style.shake > 0f && kick > 0.05f) {
-            val r = Random(frame)
-            c.translate((r.nextFloat() - 0.5f) * 2 * style.shake * kick, (r.nextFloat() - 0.5f) * 2 * style.shake * kick)
-        }
         if (style.mono) topLight(c, level)
         drawBoxes(c, t, level)
         drawParticles(c, t, level, bass)
         if (style.ribbons) drawRibbons(c, t, bass)
-        drawOrb(c, t, level, bass, kick)
-        c.restore()
-        // Only the hardest kicks flash, briefly, so the picture never sits washed out.
-        if (style.flash > 0f && kick > 0.7f) c.drawColor(Color.argb((255 * style.flash * (kick - 0.7f) / 0.3f).toInt(), 255, 255, 255))
+        drawCover(c)
         val nowMs = frame * 1000L / VIDEO_FPS
         drawTitleCard(c)
         if (hasLyrics) drawLyrics(c, nowMs)
         drawTimeBar(c, nowMs)
     }
 
-    /** Spring pulls the orb home (plus a slow drift); each new kick throws it in a new direction. */
-    private fun step(frame: Int, kick: Float) {
-        val frames = if (lastFrame < 0) 1 else (frame - lastFrame).coerceIn(1, 4)
-        lastFrame = frame
-        val dt = 1f / VIDEO_FPS
-        repeat(frames) {
-            val t = frame.toFloat() / VIDEO_FPS
-            val tx = sin(t * 0.37f) * style.wander; val ty = cos(t * 0.29f) * style.wander * 0.6f
-            vx += (style.stiffness * (tx - ox) - style.damping * vx) * dt
-            vy += (style.stiffness * (ty - oy) - style.damping * vy) * dt
-            ox += vx * dt; oy += vy * dt
-        }
-        if (kick > 0.5f && lastKick <= 0.5f) {
-            val a = Random(frame).nextFloat() * 2 * PI.toFloat()
-            vx += cos(a) * style.bounce * kick; vy += sin(a) * style.bounce * kick * 0.7f
-        }
-        lastKick = kick
-        // Keep it on screen and clear of the cards.
-        ox = ox.coerceIn(-330f, 330f); oy = oy.coerceIn(-260f, 260f)
-    }
-
-    private fun drawOrb(c: Canvas, t: Float, level: Float, bass: Float, kick: Float) {
-        val cx = VIDEO_W / 2f + ox; val cy = orbHomeY + oy
-        val r = orbRadius * (1f + 0.1f * bass + 0.12f * kick)
-        // Glow behind it.
-        val glowR = r * (1.9f + 0.4f * bass)
-        p.color = Color.WHITE; p.shader = RadialGradient(cx, cy, glowR, intArrayOf(withAlpha(accent, (110 * style.glow * (0.6f + 0.4f * level)).toInt()), withAlpha(accent, 0)), null, Shader.TileMode.CLAMP)
-        c.drawCircle(cx, cy, glowR, p); p.shader = null
-        // Rings: copies of the outline further out, fainter, a little out of phase.
-        for (i in style.rings downTo 1) {
-            blobPath(cx, cy, r * (1f + 0.07f * i), t + i * 0.35f, level, kick)
-            stroke.strokeWidth = 3f; stroke.color = withAlpha(Color.WHITE, (150 / (i + 1f)).toInt())
-            c.drawPath(path, stroke)
-        }
-        // Body: glossy dark glass, the cover inside, a bright rim and a highlight.
-        blobPath(cx, cy, r, t, level, kick)
-        p.color = Color.WHITE; p.shader = RadialGradient(cx - r * 0.3f, cy - r * 0.35f, r * 1.4f, intArrayOf(blend(accent, Color.BLACK, 0.55f), Color.argb(255, 8, 6, 12)), null, Shader.TileMode.CLAMP)
-        c.drawPath(path, p); p.shader = null
-        coverSquare?.let {
-            val ir = r * 0.62f
-            c.save(); path.reset(); path.addCircle(cx, cy, ir, Path.Direction.CW); c.clipPath(path)
-            rect.set(cx - ir, cy - ir, cx + ir, cy + ir); p.alpha = 235
-            c.drawBitmap(it, null, rect, p); p.alpha = 255
-            c.restore()
-            blobPath(cx, cy, r, t, level, kick)
-        }
-        stroke.strokeWidth = 5f; stroke.color = withAlpha(Color.WHITE, 210); c.drawPath(path, stroke)
-        p.color = Color.WHITE; p.shader = RadialGradient(cx - r * 0.38f, cy - r * 0.48f, r * 0.55f, intArrayOf(Color.argb(90, 255, 255, 255), Color.argb(0, 255, 255, 255)), null, Shader.TileMode.CLAMP)
-        c.drawPath(path, p); p.shader = null
-    }
-
-    /** The orb outline: a circle pushed in and out by a few sine waves that speed up and deepen with the music. */
-    private fun blobPath(cx: Float, cy: Float, r: Float, t: Float, level: Float, kick: Float) {
-        path.reset()
-        val depth = style.wobble * (0.35f + 0.65f * level + 0.5f * kick)
-        val n = 144
-        for (i in 0..n) {
-            val a = i * 2 * PI.toFloat() / n
-            var w = 0.6f * sin(style.lobes * a + t * 1.7f) + 0.4f * sin((style.lobes + 2) * a - t * 2.3f + 1f)
-            // Sharper styles: narrow pointed spikes outward, shallow dips inward (not flat-topped teeth).
-            if (style.sharpness > 1f) w = if (w > 0) w.pow(style.sharpness) * 1.4f else w * 0.3f
-            val rr = r * (1f + depth * w)
-            val x = cx + cos(a) * rr; val y = cy + sin(a) * rr
-            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-        }
-        path.close()
+    /** The cover, large and still, with rounded corners, a soft shadow and a thin rim. */
+    private fun drawCover(c: Canvas) {
+        val cs = coverSquare ?: return
+        val half = coverSize / 2; val cx = VIDEO_W / 2f
+        rect.set(cx - half, coverCy - half, cx + half, coverCy + half)
+        p.color = Color.WHITE; p.shader = RadialGradient(cx, coverCy + 30f, coverSize * 0.8f, intArrayOf(Color.argb(150, 0, 0, 0), Color.argb(0, 0, 0, 0)), null, Shader.TileMode.CLAMP)
+        c.drawCircle(cx, coverCy + 30f, coverSize * 0.8f, p); p.shader = null
+        c.save(); path.reset(); path.addRoundRect(rect, 48f, 48f, Path.Direction.CW); c.clipPath(path)
+        c.drawBitmap(cs, null, rect, coverPaint); c.restore()
+        stroke.strokeWidth = 3f; stroke.color = Color.argb(90, 255, 255, 255); c.drawRoundRect(rect, 48f, 48f, stroke)
     }
 
     private fun drawParticles(c: Canvas, t: Float, level: Float, bass: Float) {

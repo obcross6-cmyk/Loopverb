@@ -33,22 +33,39 @@ class VideoTimingTest {
         assertEquals(listOf(LrcLine(5_000, "a"), LrcLine(10_000, "cut 2"), LrcLine(15_000, "b")), out)
     }
 
+    /** [seconds] of a 60 Hz thump on every beat at [bpm] (loudness per beat from [amp]), faint hiss between. */
+    private fun clicks(rate: Int, seconds: Int, bpm: Double, amp: (Int) -> Float = { 0.9f }) = FloatArray(rate * seconds) { i ->
+        val period = rate * 60 / bpm
+        val b = (i / period).toInt(); val inBeat = i - b * period < rate / 20
+        (if (inBeat) amp(b) * sin(2 * PI * 60 * i / rate).toFloat() else 0f) + 0.01f * sin(2 * PI * 3000 * i / rate).toFloat()
+    }
+
     @Test fun kicksAreFoundInAClickTrack() {
         val rate = 8000; val fps = 25
-        // 4 s: a 60 Hz thump every half second, quiet hiss between.
-        val pcm = FloatArray(rate * 4) { i ->
-            val inBeat = i % (rate / 2) < rate / 20
-            (if (inBeat) 0.9f * sin(2 * PI * 60 * i / rate).toFloat() else 0f) + 0.01f * sin(2 * PI * 3000 * i / rate).toFloat()
-        }
-        val beat = analyzeBeat(pcm, rate, fps)
-        assertEquals(100, beat.frames)
+        val beat = analyzeBeat(clicks(rate, 8, 120.0), rate, fps)
+        assertEquals(200, beat.frames)
         // Each beat starts every 12.5 frames: the kick value should peak right there, and be low just before.
-        for (b in 1 until 8) {
+        for (b in 1 until 15) {
             val f = (b * 12.5).toInt()
-            val peak = (f..f + 2).maxOf { beat.kick[it] }
+            val peak = (f..f + 1).maxOf { beat.kick[it] }
             assertTrue("beat $b peak $peak", peak > 0.5f)
-            assertTrue("quiet before beat $b", beat.kick[f - 2] < peak * 0.6f)
+            assertTrue("quiet before beat $b", beat.kick[f - 2] < peak * 0.3f)
         }
         assertTrue(beat.level.all { it in 0f..1f } && beat.bass.all { it in 0f..1f })
+    }
+
+    @Test fun everyBeatPulsesEvenlyWhenHitsVary() {
+        val rate = 8000; val fps = 30
+        // Hits alternate loud and soft, and every 5th is missing: the pulse should still land on every beat, evenly.
+        val beat = analyzeBeat(clicks(rate, 12, 128.0) { b -> if (b % 5 == 4) 0f else if (b % 2 == 0) 0.9f else 0.45f }, rate, fps)
+        val period = fps * 60 / 128.0
+        val peaks = (3 until 24).map { b -> val f = (b * period).toInt(); (f..f + 1).maxOf { beat.kick[it] } }
+        assertTrue("all beats pulse: $peaks", peaks.all { it > 0.5f })
+        assertTrue("even: $peaks", peaks.max() / peaks.min() < 1.35f)
+    }
+
+    @Test fun silenceHasNoBeats() {
+        val beat = analyzeBeat(FloatArray(8000 * 6), 8000, 30)
+        assertTrue(beat.kick.all { it == 0f })
     }
 }

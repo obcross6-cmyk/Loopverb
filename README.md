@@ -12,7 +12,7 @@ An Android music app for the songs you find on YouTube, TikTok and Instagram: im
 - **Presets** (global or per song, in categories) and **per-playlist presets**.
 - **Synced lyrics** from LRCLIB, cached for offline, with timing nudges.
 - **Share as a link**: your title, effects, cuts and curves travel in the link; the other person's app downloads the song and applies them.
-- **Make video**: turn your edited song into a 9:16 MP4 for TikTok / Reels, with a glass title card, synced lyrics, a time bar and an orb that bounces on the beat (Aggressive, Smooth, Clean, Mystic).
+- **Make video**: turn your edited song into a 9:16 MP4 for TikTok / Reels, with the cover, a glass title card, synced lyrics and a time bar, over a background that moves with the music (Aggressive, Smooth, Clean, Mystic).
 - **Playback**: loop modes, A–B loop, crossfade, sleep timer, play next / queue, even-out volume.
 - **More**: MP3 download (original or with effects), backup & restore, liquid-glass UI (dark / light), home-screen widget, notification / lock screen / Samsung Now Bar controls, Android Auto.
 

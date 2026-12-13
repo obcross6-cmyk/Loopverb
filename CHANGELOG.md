@@ -1,12 +1,7 @@
 # Changelog
 
-## 1.1.1 (2026-12-13)
-- Fix: Make video and MP3 download failed with "libc++_shared.so not found" on a fresh install until you had imported a song.
-
-## 1.1 (2026-12-13)
-- **Make video** (song menu or player ⋮): a 9:16 MP4 of the song with your effects, cuts and speed, with a cover glass card, synced lyrics (left out when the song has none), a time bar, and an orb that bounces on the beat. Styles: Aggressive, Smooth, Clean, Mystic. Saved to Movies/Loopverb, with a Share button. Rendering carries on if you close the sheet, with progress and Cancel at the bottom.
-
 ## 1.0 (2026-12-13): first public release
+- **Make video** (song menu or player ⋮): a 9:16 MP4 of the song with your effects, cuts and speed: the cover in the middle, a glass title card, synced lyrics (left out when the song has none), a time bar, and particles and ribbons that move with the music. Styles: Aggressive, Smooth, Clean, Mystic. Saved to Movies/Loopverb, with a Share button.
 - Fixes before release: no crash on the first import; failed imports show the site's exact reason in full; stuck imports can be cancelled; the downloader really updates itself (YouTube 403 Forbidden).
 - Import audio from YouTube, TikTok and Instagram links (paste, or Share → Loopverb). Instagram captions become the song title. Everything plays in the background and offline.
 - Effects per song: speed, pitch, volume boost, bass (up to +24 dB), reverb, room, muffle, 8D, fades. Presets (global or per song, with categories) and per-playlist presets.
